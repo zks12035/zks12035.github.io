@@ -1,0 +1,317 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Hydrofoil Flow Tunnel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one wide "cavitation tunnel" canvas as the hero, controls directly under it, live readouts + two small charts, then four short explanations. */
+:root{
+  --bg:#eef3f5; --panel:#ffffff; --fg:#0f2430; --muted:#55707d; --line:#d3dfe4;
+  --accent:#0a7f8f; --warm:#d4572a; --good:#1f8a4c; --warn:#c77700; --bad:#c2372f;
+  --tunnel:#08202c; --chip:#e3eef2;
+  --f-display:"Archivo","Segoe UI",Arial,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",Arial,sans-serif;
+  --f-data:"JetBrains Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a161c; --panel:#10222b; --fg:#e4eef2; --muted:#93acb7; --line:#22404d;
+  --accent:#3cc4d4; --warm:#f08a5d; --good:#4cc47e; --warn:#f0b040; --bad:#f06a5f;
+  --tunnel:#051419; --chip:#173341; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a161c; --panel:#10222b; --fg:#e4eef2; --muted:#93acb7; --line:#22404d;
+  --accent:#3cc4d4; --warm:#f08a5d; --good:#4cc47e; --warn:#f0b040; --bad:#f06a5f;
+  --tunnel:#051419; --chip:#173341; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header h1{font-family:var(--f-display);font-weight:800;font-size:clamp(1.6rem,3.4vw,2.3rem);letter-spacing:-.01em;margin:0;text-wrap:balance}
+header p{margin:.3rem 0 0;color:var(--muted);max-width:70ch}
+.tunnel{position:relative;background:var(--tunnel);border-radius:10px;overflow:hidden;aspect-ratio:16/8.2;max-width:100%}
+.tunnel{}@media (max-width:640px){.tunnel{aspect-ratio:4/3.4}}
+.tunnel canvas{display:block;width:100%;height:100%}
+.legend{position:absolute;right:12px;bottom:10px;display:flex;align-items:center;gap:8px;font:12px var(--f-data);color:#cfe3ea;background:rgba(5,20,25,.55);padding:5px 8px;border-radius:6px}
+.legend .bar{width:120px;height:9px;border-radius:2px;background:linear-gradient(90deg,#e8fbff,#29b6d6 25%,#145a86 55%,#2a3f4f 75%,#b8442c 100%)}
+.tag{position:absolute;left:12px;top:10px;font:12px var(--f-data);color:#cfe3ea;background:rgba(5,20,25,.55);padding:5px 8px;border-radius:6px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 22px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ctl label b{font:600 14px var(--f-data);color:var(--fg);letter-spacing:0;text-transform:none}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px var(--f-body);border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:7px 12px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card h2{font:700 13px var(--f-display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-variant-numeric:tabular-nums}
+.read div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}
+.read span{color:var(--muted)}
+.read b{font:600 14px var(--f-data)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pill{font:600 13px var(--f-body);padding:4px 10px;border-radius:999px;background:var(--chip);border:1px solid var(--line)}
+.pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)}
+.safe{margin-top:10px;font-size:14px}
+.safe b{font:700 18px var(--f-data);color:var(--accent)}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--muted);font:11px var(--f-data)}
+.explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.explain .card p{margin:0;font-size:14.5px}
+.explain h3{font:700 16px var(--f-display);margin:0 0 4px}
+.note{font-size:13px;color:var(--muted);max-width:90ch}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Hydrofoil Flow Tunnel</h1>
+    <p>Water flows from left to right past a NACA 63-815 tidal-turbine section. Change the angle of attack, the speed and the depth to see how lift is made, when the flow separates (stall) and when the water starts to boil at the suction peak (cavitation).</p>
+  </header>
+
+  <div class="tunnel" id="tunnel">
+    <canvas id="cv" aria-label="Animated flow past the hydrofoil"></canvas>
+    <div class="tag" id="tag">α = 6.0°</div>
+    <div class="legend"><span>suction</span><span class="bar"></span><span>high p</span></div>
+  </div>
+
+  <div class="controls">
+    <div class="ctl"><label for="alpha">Angle of attack <b id="alphaV">6.0°</b></label><input id="alpha" type="range" min="-6" max="18" step="0.1" value="6"></div>
+    <div class="ctl"><label for="speed">Water speed (1 m chord) <b id="speedV">7.0 m/s</b></label><input id="speed" type="range" min="1" max="12" step="0.1" value="7"></div>
+    <div class="ctl"><label for="depth">Depth below surface <b id="depthV">2.0 m</b></label><input id="depth" type="range" min="0" max="20" step="0.1" value="2"></div>
+    <div class="btns">
+      <button id="sweep" type="button">Sweep angle</button>
+      <button id="pause" type="button" class="ghost">Pause</button>
+      <button id="press" type="button" class="ghost" aria-pressed="true">Pressure colours</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>At this angle</h2>
+      <div class="read">
+        <div><span>C<sub>L</sub> lift</span><b id="rCL">–</b></div>
+        <div><span>C<sub>D</sub> drag</span><b id="rCD">–</b></div>
+        <div><span>L/D</span><b id="rLD">–</b></div>
+        <div><span>C<sub>p,min</sub></span><b id="rCp">–</b></div>
+        <div><span>σ<sub>i</sub> = −C<sub>p,min</sub></span><b id="rSi">–</b></div>
+        <div><span>σ (speed, depth)</span><b id="rSig">–</b></div>
+      </div>
+      <div class="pills"><span class="pill" id="pFlow">–</span><span class="pill" id="pCav">–</span></div>
+      <div class="safe">Safe angle here: <b id="rSafe">–</b> <span id="rSafeBy" class="note"></span></div>
+    </div>
+    <div class="card"><h2>Lift curve</h2><svg id="chCL" viewBox="0 0 320 200" role="img" aria-label="Lift coefficient against angle of attack"></svg></div>
+    <div class="card"><h2>Cavitation check</h2><svg id="chSI" viewBox="0 0 320 200" role="img" aria-label="Inception number against angle of attack with the cavitation number"></svg></div>
+  </div>
+
+  <div class="explain">
+    <div class="card"><h3>Lift</h3><p>The cambered, tilted foil turns the water downward. The flow speeds up over the upper (suction) side and slows on the lower side, so the pressure above is lower than below. That pressure difference is the lift, shown by the upward arrow.</p></div>
+    <div class="card"><h3>Suction peak</h3><p>The lowest pressure sits just behind the leading edge (the light-blue spot). It deepens fast with angle: C<sub>p,min</sub> goes from about −2 at 6° to −4.5 at 10°. This peak is what decides cavitation.</p></div>
+    <div class="card"><h3>Stall</h3><p>Above about 9.6° the flow can no longer follow the upper surface to the trailing edge. It separates and a slow, swirling region forms (orange). Lift stops growing and drag rises sharply. The thesis defines onset as lift 5 % below the straight line.</p></div>
+    <div class="card"><h3>Cavitation</h3><p>Where the local pressure drops below the vapour pressure, the water boils into bubbles that collapse downstream and erode the blade. It starts when σ falls below σ<sub>i</sub> = −C<sub>p,min</sub>. Higher speed or a shallower depth lowers σ.</p></div>
+  </div>
+
+  <p class="note">Coefficients are the OpenFOAM k–ω SST results for the NACA 63-815 at Re = 2.49 × 10⁶ (thesis database, stall onset 9.6° from the strict-rule runs). σ uses sea water at 15 °C (ρ 1025.9 kg/m³, p<sub>v</sub> 1705 Pa). The streamlines and pressure field are an idealised potential-flow picture around a similar 15 %-thick, 4.4 %-cambered section, scaled so that the suction peak matches the CFD; the separated region is drawn from the lift deficit (Kirchhoff separation point), not computed.</p>
+</div>
+
+<script>
+(()=>{
+// ---------- CFD data, Re 2.49e6 (OpenFOAM, central_scheme_final.csv) ----------
+const D=[[-10,-0.4845,0.01388,-6.774],[-9,-0.3702,0.01279,-5.472],[-8,-0.2537,0.01204,-4.271],[-7,-0.1380,0.01140,-3.189],[-6,-0.0223,0.01093,-2.379],[-5,0.0938,0.01055,-1.801],[-4,0.2098,0.01028,-1.296],[-3,0.3247,0.01018,-0.862],[-2,0.4402,0.01018,-0.793],[-1,0.5548,0.01037,-0.868],[0,0.6687,0.01070,-0.945],[1,0.7787,0.01120,-1.023],[2,0.8878,0.01176,-1.103],[3,0.9935,0.01262,-1.189],[4,1.0963,0.01361,-1.301],[5,1.1980,0.01465,-1.534],[6,1.2972,0.01578,-1.983],[7,1.3933,0.01720,-2.507],[8,1.4816,0.01915,-3.099],[9,1.5595,0.02101,-3.757],[10,1.6298,0.02363,-4.465],[11,1.6840,0.02727,-5.185],[12,1.7389,0.03192,-5.961],[13,1.7703,0.03848,-6.657],[14,1.7738,0.04935,-7.226],[15,1.7705,0.06137,-7.765],[16,1.7503,0.07680,-8.176],[17,1.6949,0.09518,-8.336],[18,1.6622,0.11608,-8.614]];
+const ONSET=9.6, CLMAXA=14;
+function interp(a,k){if(a<=D[0][0])return D[0][k];for(let i=0;i<D.length-1;i++)if(a<=D[i+1][0]){const t=(a-D[i][0])/(D[i+1][0]-D[i][0]);return D[i][k]+t*(D[i+1][k]-D[i][k]);}return D[D.length-1][k];}
+// linear fit -4..6
+let n=0,sx=0,sy=0,sxx=0,sxy=0;D.forEach(r=>{if(r[0]>=-4&&r[0]<=6){n++;sx+=r[0];sy+=r[1];sxx+=r[0]*r[0];sxy+=r[0]*r[1];}});
+const SL=(n*sxy-sx*sy)/(n*sxx-sx*sx), IC=(sy-SL*sx)/n; const CLlin=a=>IC+SL*a;
+const RHO=1025.9,PATM=101325,PV=1705,G=9.81;
+const sigmaOf=(U,h)=>(PATM+RHO*G*h-PV)/(0.5*RHO*U*U);
+function alphaCav(sig){for(let a=0;a<=18;a+=0.05){if(-interp(a,3)>=sig)return a;}return NaN;}
+
+// ---------- Joukowski section (≈15 % thick, ≈4.4 % camber) ----------
+const MX=-0.13, MY=0.098, R=Math.hypot(1-MX,MY);
+const TEr=1-MX, TEi=-MY;               // zeta' at the trailing edge
+let XMIN=1e9,XMAX=-1e9; const SURF=[];
+for(let i=0;i<=400;i++){const t=2*Math.PI*i/400;const zr=MX+R*1.0006*Math.cos(t),zi=MY+R*1.0006*Math.sin(t);const d=zr*zr+zi*zi;const x=zr+zr/d,y=zi-zi/d;SURF.push({t,x,y});XMIN=Math.min(XMIN,x);XMAX=Math.max(XMAX,x);}
+const CH=XMAX-XMIN, XQ=XMIN+0.25*CH;
+// complex helpers
+const cmul=(a,b,c,d)=>[a*c-b*d,a*d+b*c], cdiv=(a,b,c,d)=>{const q=c*c+d*d;return[(a*c+b*d)/q,(b*c-a*d)/q];};
+let AL=0, ca=1, sa=0, GAM=[0,0];
+function setAlpha(aDeg){AL=aDeg*Math.PI/180;ca=Math.cos(AL);sa=Math.sin(AL);
+  // circulation for the Kutta condition: dw/dzeta = 0 at the trailing edge
+  const z2=cmul(TEr,TEi,TEr,TEi); const t=cdiv(R*R*ca,R*R*sa,z2[0],z2[1]); // R^2 e^{i a}/z'^2
+  const A=[ca-t[0],-sa-t[1]];          // e^{-ia} - R^2 e^{ia}/z'^2
+  const k=cmul(A[0],A[1],TEr,TEi);      // times z'
+  GAM=[-k[1],k[0]];                    // dw = A + i*GAM/z'  -> zero:  GAM = i*A*z'
+}
+// velocity (u,v) in the FOIL frame at foil point (x,y); U = 1. Returns null inside the foil.
+function velFoil(x,y){
+  const s2=cmul(x,y,x,y); let q=[s2[0]-4,s2[1]]; const m=Math.hypot(q[0],q[1]);
+  let sr=Math.sqrt((m+q[0])/2), si=Math.sign(q[1]||1)*Math.sqrt(Math.max(0,(m-q[0])/2));
+  let z1=[(x+sr)/2,(y+si)/2], z2=[(x-sr)/2,(y-si)/2];
+  const d1=Math.hypot(z1[0]-MX,z1[1]-MY), d2=Math.hypot(z2[0]-MX,z2[1]-MY);
+  const z=d1>=d2?z1:z2, dd=Math.max(d1,d2); if(dd<R*1.0005) return null;
+  const p=[z[0]-MX,z[1]-MY]; const p2=cmul(p[0],p[1],p[0],p[1]);
+  const t=cdiv(R*R*ca,R*R*sa,p2[0],p2[1]); const g=cdiv(-GAM[1],GAM[0],p[0],p[1]); // i*GAM/z'
+  const dw=[ca-t[0]+g[0],-sa-t[1]+g[1]];
+  const zz=cmul(z[0],z[1],z[0],z[1]); const inv=cdiv(1,0,zz[0],zz[1]); const J=[1-inv[0],-inv[1]];
+  const W=cdiv(dw[0],dw[1],J[0],J[1]); let u=W[0], v=-W[1]; const sp=Math.hypot(u,v);
+  if(sp>3.2){u*=3.2/sp;v*=3.2/sp;} return [u,v];
+}
+// display frame: flow along +x. foil point z = p*e^{i a}; display velocity = v_foil*e^{-i a}
+const toFoil=(px,py)=>[px*ca-py*sa, px*sa+py*ca];
+const toDisp=(fx,fy)=>[fx*ca+fy*sa, -fx*sa+fy*ca];
+// surface Cp (potential) along the circle, and its minimum
+let SCP=[], CPMINPOT=-1;
+function surfaceCp(){SCP=SURF.map(s=>{const v=velFoil(s.x*1.0004,s.y*1.0004);return v?1-(v[0]*v[0]+v[1]*v[1]):1;});
+  CPMINPOT=Math.min(...SCP.filter((c,i)=>Math.hypot(SURF[i].x-XMAX,SURF[i].y)>0.08*CH));}
+// upper surface y as function of x (foil frame) for the separation zone
+function upperY(x){let best=null;for(const s of SURF){if(s.y>0.0&&Math.abs(s.x-x)<0.03*CH){if(best===null||s.y>best)best=s.y;}}
+  if(best===null){let b=-1e9;for(const s of SURF){if(Math.abs(s.x-x)<0.05*CH)b=Math.max(b,s.y);}best=b>-1e8?b:0;}return best;}
+let UPX=[],UPY=[]; for(let i=0;i<=60;i++){const x=XMIN+CH*i/60;UPX.push(x);UPY.push(upperY(x));}
+const upY=x=>{const t=Math.max(0,Math.min(60,(x-XMIN)/CH*60));const i=Math.min(59,Math.floor(t));return UPY[i]+(UPY[i+1]-UPY[i])*(t-i);};
+
+// ---------- state ----------
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,SC=1,CX=0,CY=0,DPR=1;
+let alpha=6, speed=7, depth=2, playing=true, sweeping=false, sweepDir=1, showP=true;
+let kCp=1, sSep=1, sepD=0, sig=0, cpData=-2;
+const field=document.createElement('canvas'), fctx=field.getContext('2d'); let FW=220,FH=112, fieldDirty=true;
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  SC=Math.min(W*(W<640?0.5:0.36),H*0.75)/CH; CX=W*(W<640?0.44:0.40); CY=H*0.50; FW=Math.round(Math.min(260,W/4)); FH=Math.round(FW*H/W); field.width=FW; field.height=FH; fieldDirty=true; initParticles();}
+const toScr=(px,py)=>[CX+(px-XQ*0)*SC, CY-py*SC];
+const fromScr=(sx,sy)=>[(sx-CX)/SC,-(sy-CY)/SC];
+// display coords are centred on the mid-chord of the foil: shift foil x by -(XMIN+CH/2)
+const XC=XMIN+CH/2;
+function velDisp(px,py,raw){const f=toFoil(px,py);const fx=f[0]+XC,fy=f[1];const v=velFoil(fx,fy);if(!v)return null;
+  let [u,w]=v;
+  SEPW=0;
+  if(sepD>0&&!raw){const s=(fx-XMIN)/CH;
+    if(s>sSep-0.02&&s<1.7){const yb=s<=1?upY(fx):upY(XMAX)+(s-1)*0.02*CH; const prog=Math.min(1,(s-sSep)/Math.max(0.05,1-sSep));
+      const th=s<=1?sepD*Math.pow(Math.max(0,prog),0.7):sepD*(1+0.6*(s-1))*Math.max(0,1-(s-1)/0.7);
+      const dy=fy-yb; if(dy>-0.01*CH&&dy<th&&th>0){const wgt=Math.pow(1-Math.max(0,dy)/th,0.6);
+        const ur=s<=1?-0.28+0.25*(dy/th):-0.15+0.9*(s-1);
+        const sw=0.25*Math.sin(12*dy/CH+fx*3+perfT*1.7);
+        u=u*(1-wgt)+ur*wgt; w=w*(1-wgt)+sw*wgt; SEPW=wgt;}}}
+  return toDisp(u,w);}
+let SEPW=0;
+function cpAt(px,py){const v=velDisp(px,py,true);if(!v)return null;let c=1-(v[0]*v[0]+v[1]*v[1]);c=c<0?c*kCp:c;
+  if(sepD>0){velDisp(px,py,false);c=c*(1-SEPW)+(-0.25)*SEPW;} return c;}
+
+function update(){
+  setAlpha(alpha); surfaceCp(); cpData=interp(alpha,3); kCp=CPMINPOT<-0.05?cpData/CPMINPOT:1;
+  const cl=interp(alpha,1), cd=interp(alpha,2);
+  if(alpha>ONSET-0.3){const r=Math.max(0,Math.min(1,cl/CLlin(alpha)));const f=Math.max(0,Math.min(1,Math.pow(2*Math.sqrt(r)-1,2)));sSep=Math.min(0.97,f);sepD=Math.min(0.32,0.05+0.9*(1-sSep))*CH*0.55;}
+  else {sSep=1;sepD=0;}
+  sig=sigmaOf(speed,depth); fieldDirty=true;
+  // readouts
+  const si=-cpData;
+  $('alphaV').textContent=alpha.toFixed(1)+'°'; $('speedV').textContent=speed.toFixed(1)+' m/s'; $('depthV').textContent=depth.toFixed(1)+' m';
+  $('tag').textContent='α = '+alpha.toFixed(1)+'°   U = '+speed.toFixed(1)+' m/s   depth '+depth.toFixed(1)+' m';
+  $('rCL').textContent=cl.toFixed(3); $('rCD').textContent=cd.toFixed(4); $('rLD').textContent=(cl/cd).toFixed(1);
+  $('rCp').textContent=cpData.toFixed(2); $('rSi').textContent=si.toFixed(2); $('rSig').textContent=sig.toFixed(2);
+  const pf=$('pFlow'); if(alpha<ONSET){pf.textContent='Flow attached';pf.className='pill good';}
+  else if(alpha<CLMAXA){pf.textContent='Stall onset: separating from x/c ≈ '+Math.max(0.5,sSep).toFixed(2);pf.className='pill warn';}
+  else {pf.textContent='Stalled (past maximum lift)';pf.className='pill bad';}
+  const pc=$('pCav'); if(sig<si){pc.textContent='Cavitating (σ < σi)';pc.className='pill bad';} else if(sig<si*1.15){pc.textContent='Close to cavitation';pc.className='pill warn';} else {pc.textContent='No cavitation';pc.className='pill good';}
+  const ac=alphaCav(sig); const safe=isNaN(ac)?ONSET:Math.min(ONSET,ac);
+  $('rSafe').textContent=safe.toFixed(1)+'°'; $('rSafeBy').textContent=(!isNaN(ac)&&ac<ONSET)?'set by cavitation':'set by stall onset';
+  drawCharts(cl,si,ac);
+}
+
+// ---------- particles ----------
+let P=[]; const NP=()=>Math.round(Math.min(900,W*0.9));
+function spawn(p,anyX){const [x0,y0]=fromScr(anyX?Math.random()*W:-4,Math.random()*H);p.x=x0;p.y=y0;p.h=[];p.sep=false;p.age=0;}
+function initParticles(){P=[];for(let i=0;i<NP();i++){const p={};spawn(p,true);P.push(p);}}
+let B=[]; // cavitation bubbles
+let perfT=0;
+function step(dt){
+  const h=dt*0.9*CH/ (W/SC) * 3.2;
+  for(const p of P){
+    const v1=velDisp(p.x,p.y); if(!v1){spawn(p,false);continue;}
+    const mx=p.x+v1[0]*h*0.5,my=p.y+v1[1]*h*0.5; const v2=velDisp(mx,my); if(!v2){spawn(p,false);continue;}
+    p.h.push([p.x,p.y]); if(p.h.length>14)p.h.shift();
+    p.x+=v2[0]*h; p.y+=v2[1]*h; p.age++;
+    velDisp(p.x,p.y,false); p.sep=SEPW>0.25;
+    const [sx,sy]=toScr(p.x,p.y); if(sx>W+10||sy<-10||sy>H+10||p.age>2000)spawn(p,false);
+  }
+  // bubbles: emit on the surface where local pressure is below vapour pressure
+  if(sig< -cpData && B.length<420){
+    for(let i=0;i<SURF.length;i+=3){const c=SCP[i]<0?SCP[i]*kCp:SCP[i]; if(-c>sig&&Math.random()<0.22*Math.min(3,(-c-sig)/sig+0.4)){
+      const s=SURF[i]; const fx=MX+(R*1.04)*Math.cos(s.t), fy=MY+(R*1.04)*Math.sin(s.t); const d=fx*fx+fy*fy; const x=fx+fx/d-XC, y=fy-fy/d; const [px,py]=toDisp(x,y);
+      B.push({x:px,y:py,r:1.4,life:0});}}}
+  for(const b of B){const v=velDisp(b.x,b.y); if(!v){b.r=0;continue;} b.x+=v[0]*h*0.8; b.y+=v[1]*h*0.8; b.life++;
+    const c=cpAt(b.x,b.y); if(c!==null&&-c>0.8*sig) b.r=Math.min(4.5,b.r+0.22); else b.r-=0.3;}
+  B=B.filter(b=>b.r>0&&b.life<400);
+}
+
+// ---------- drawing ----------
+function cpColor(c){ // c: Cp. suction -> cyan/white, ~0 -> deep blue-grey, +1 -> red
+  const stops=[[-6,[232,251,255]],[-2.5,[41,182,214]],[-0.8,[20,90,134]],[0.2,[42,63,79]],[1,[184,68,44]]];
+  if(c<=stops[0][0])return stops[0][1]; for(let i=0;i<stops.length-1;i++){if(c<=stops[i+1][0]){const t=(c-stops[i][0])/(stops[i+1][0]-stops[i][0]);return stops[i][1].map((v,k)=>Math.round(v+t*(stops[i+1][1][k]-v)));}} return stops[stops.length-1][1];}
+function drawField(){const img=fctx.createImageData(FW,FH);
+  for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){const [px,py]=fromScr((i+0.5)*W/FW,(j+0.5)*H/FH);const c=cpAt(px,py);const o=4*(j*FW+i);
+    if(c===null){img.data[o+3]=0;continue;} const col=cpColor(c); img.data[o]=col[0];img.data[o+1]=col[1];img.data[o+2]=col[2];img.data[o+3]=255;}
+  fctx.putImageData(img,0,0); fieldDirty=false;}
+function foilPath(){ctx.beginPath();SURF.forEach((s,i)=>{const [px,py]=toDisp(s.x-XC,s.y);const [sx,sy]=toScr(px,py);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy);});ctx.closePath();}
+function arrow(x1,y1,x2,y2,col,w,label){ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const a=Math.atan2(y2-y1,x2-x1),L=10;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-L*Math.cos(a-0.4),y2-L*Math.sin(a-0.4));ctx.lineTo(x2-L*Math.cos(a+0.4),y2-L*Math.sin(a+0.4));ctx.closePath();ctx.fill();
+  if(label){ctx.font='600 12px "JetBrains Mono",monospace';ctx.fillText(label,x2+6,y2-4);}}
+function draw(){
+  ctx.fillStyle='#08202c';ctx.fillRect(0,0,W,H);
+  if(showP){if(fieldDirty)drawField();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=0.9;ctx.drawImage(field,0,0,W,H);ctx.globalAlpha=1;}
+  // streak lines
+  ctx.lineCap='round';
+  for(const p of P){if(p.h.length<2)continue;ctx.beginPath();const [a,b]=toScr(p.h[0][0],p.h[0][1]);ctx.moveTo(a,b);for(let k=1;k<p.h.length;k++){const [c,d]=toScr(p.h[k][0],p.h[k][1]);ctx.lineTo(c,d);}const [e,f]=toScr(p.x,p.y);ctx.lineTo(e,f);
+    ctx.strokeStyle=p.sep?'rgba(255,150,80,0.85)':'rgba(255,255,255,0.55)';ctx.lineWidth=p.sep?1.6:1.1;ctx.stroke();}
+  // foil coloured by surface pressure
+  foilPath();ctx.fillStyle='#1d2b33';ctx.fill();
+  ctx.lineWidth=4;for(let i=0;i<SURF.length-1;i++){const s=SURF[i],t=SURF[i+1];const c=SCP[i]<0?SCP[i]*kCp:SCP[i];const col=cpColor(c);
+    const [ax,ay]=toScr(...toDisp(s.x-XC,s.y)),[bx,by]=toScr(...toDisp(t.x-XC,t.y));ctx.strokeStyle=`rgb(${col})`;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+    if(-c>sig){ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=6;ctx.stroke();ctx.lineWidth=4;}}
+  // bubbles
+  for(const b of B){const [sx,sy]=toScr(b.x,b.y);ctx.beginPath();ctx.arc(sx,sy,b.r,0,7);ctx.fillStyle='rgba(240,250,255,0.75)';ctx.fill();ctx.strokeStyle='rgba(160,210,230,0.9)';ctx.lineWidth=0.8;ctx.stroke();}
+  // force arrows at the quarter chord (lift ⟂ flow, drag ∥ flow)
+  const q=toDisp(XQ-XC,upY(XQ)*0.2);const [qx,qy]=toScr(q[0],q[1]); const cl=interp(alpha,1),cd=interp(alpha,2);
+  arrow(qx,qy,qx,qy-cl*H*0.17,'#ffd166',3,'Lift'); arrow(qx,qy,qx+cd*10*W*0.12,qy,'#ff7b6b',3,'Drag ×10');
+  // free-stream arrow
+  arrow(16,H-26,70,H-26,'rgba(220,240,246,0.9)',2,'U');
+}
+// ---------- charts ----------
+function axes(svg,xmin,xmax,ymin,ymax,yt,ylab){const X=a=>34+(a-xmin)/(xmax-xmin)*276, Y=v=>178-(v-ymin)/(ymax-ymin)*164;
+  let s=`<rect x="34" y="14" width="276" height="164" fill="none" stroke="var(--line)"/>`;
+  for(const a of [-5,0,5,10,15]) if(a>=xmin&&a<=xmax) s+=`<line x1="${X(a)}" y1="14" x2="${X(a)}" y2="178" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(a)}" y="192" text-anchor="middle">${a}°</text>`;
+  for(const v of yt) s+=`<text x="30" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  s+=`<text x="38" y="26">${ylab}</text>`; return {s,X,Y};}
+function drawCharts(cl,si,ac){
+  {const {s,X,Y}=axes(null,-6,18,-0.2,2.0,[0,0.5,1,1.5,2],'lift CL');let h=s;
+   const aEnd=Math.min(18,(2.0-IC)/SL);h+=`<line x1="${X(-6)}" y1="${Y(CLlin(-6))}" x2="${X(aEnd)}" y2="${Y(CLlin(aEnd))}" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="${X(aEnd)-4}" y="${Y(CLlin(aEnd))+14}" text-anchor="end">straight line</text>`;
+   h+=`<rect x="${X(ONSET)}" y="14" width="${X(18)-X(ONSET)}" height="164" fill="var(--warm)" opacity="0.08"/><text x="${X(ONSET)+3}" y="172" style="fill:var(--warm)">onset 9.6°</text>`;
+   h+=`<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${D.filter(r=>r[0]>=-6).map(r=>X(r[0])+','+Y(r[1])).join(' ')}"/>`;
+   h+=`<circle cx="${X(alpha)}" cy="${Y(cl)}" r="5" fill="var(--warm)" stroke="var(--panel)" stroke-width="2"/>`;
+   $('chCL').innerHTML=h;}
+  {const ymax=10;const {s,X,Y}=axes(null,-6,18,0,ymax,[0,2,4,6,8,10],'σi = −Cp,min');let h=s;const sv=Math.min(ymax,sig);
+   h+=`<rect x="34" y="${Y(ymax)}" width="276" height="${Y(sv)-Y(ymax)}" fill="var(--bad)" opacity="0.07"/>`;
+   h+=`<line x1="34" x2="310" y1="${Y(sv)}" y2="${Y(sv)}" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="6 3"/><text x="306" y="${Y(sv)-4}" text-anchor="end" style="fill:var(--bad)">σ = ${sig.toFixed(2)}</text>`;
+   h+=`<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${D.filter(r=>r[0]>=-6).map(r=>X(r[0])+','+Y(Math.min(ymax,-r[3]))).join(' ')}"/>`;
+   if(!isNaN(ac)&&ac<=18) h+=`<line x1="${X(ac)}" x2="${X(ac)}" y1="14" y2="178" stroke="var(--bad)"/><text x="${X(ac)-3}" y="40" text-anchor="end" style="fill:var(--bad)">cavitates from ${ac.toFixed(1)}°</text>`;
+   h+=`<circle cx="${X(alpha)}" cy="${Y(Math.min(ymax,si))}" r="5" fill="var(--warm)" stroke="var(--panel)" stroke-width="2"/>`;
+   $('chSI').innerHTML=h;}
+}
+// ---------- loop & controls ----------
+let last=performance.now();
+function loop(t){const dt=Math.min(0.05,(t-last)/1000);last=t;perfT+=dt;
+  if(sweeping){alpha+=sweepDir*dt*1.1;if(alpha>=16){alpha=16;sweepDir=-1;}if(alpha<=-2){alpha=-2;sweepDir=1;}$('alpha').value=alpha;update();}
+  if(playing)step(dt); draw(); requestAnimationFrame(loop);}
+$('alpha').addEventListener('input',e=>{alpha=+e.target.value;sweeping=false;$('sweep').textContent='Sweep angle';update();});
+$('speed').addEventListener('input',e=>{speed=+e.target.value;update();});
+$('depth').addEventListener('input',e=>{depth=+e.target.value;update();});
+$('sweep').addEventListener('click',()=>{sweeping=!sweeping;$('sweep').textContent=sweeping?'Stop sweep':'Sweep angle';if(sweeping&&!playing){playing=true;$('pause').textContent='Pause';}});
+$('pause').addEventListener('click',()=>{playing=!playing;$('pause').textContent=playing?'Pause':'Play';});
+$('press').addEventListener('click',e=>{showP=!showP;e.target.setAttribute('aria-pressed',showP);e.target.textContent=showP?'Pressure colours':'Pressure off';});
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;$('pause').textContent='Play';}
+new ResizeObserver(()=>{resize();update();}).observe($('tunnel'));
+resize(); update(); for(let i=0;i<60;i++)step(1/60); requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
